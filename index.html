@@ -545,44 +545,57 @@
         function showPassInput() { document.getElementById("passArea").classList.remove("hidden"); document.getElementById("teacherPassInput").focus(); }
 
         document.getElementById("submitPass").addEventListener("click", async () => {
-            const pin = document.getElementById("teacherPassInput").value;
-            const email = document.getElementById("teacherAuthEmail").value.trim();
-            const password = document.getElementById("teacherAuthPassword").value;
+            const pinInput = document.getElementById("teacherPassInput");
+            const errorBox = document.getElementById("passError");
+            const pin = pinInput?.value || "";
+
             const pinValid =
                 (pendingMode === "Primary" && pin === teacherPrimaryPass) ||
                 (pendingMode === "Secondary" && pin === teacherSecondaryPass) ||
                 pin === teacherPassword;
 
-            const errorBox = document.getElementById("passError");
             errorBox.classList.remove("hidden");
-            errorBox.textContent = "Verifying Supabase staff account...";
 
-            if (!pinValid || !email || !password) {
-                errorBox.textContent = "Enter the correct Faculty PIN, staff email, and Supabase password.";
+            if (!pinValid) {
+                errorBox.textContent = "Access Denied: Incorrect Faculty Security PIN";
                 return;
             }
 
-            const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({ email, password });
-            if (authError || !authData.user) {
-                errorBox.textContent = authError ? authError.message : "Supabase sign-in failed.";
-                return;
-            }
+            try {
+                const { data: { user }, error: authError } =
+                    await supabaseClient.auth.getUser();
 
-            const { data: allowed, error: roleError } = await supabaseClient.rpc("is_nasra_staff");
-            if (roleError || allowed !== true) {
-                await supabaseClient.auth.signOut();
-                errorBox.textContent = roleError ? roleError.message : "This account is not registered as active Nasra staff.";
-                return;
-            }
+                if (authError || !user) {
+                    errorBox.textContent =
+                        "Supabase staff authentication is required. Faculty PIN alone cannot authorize database access.";
+                    return;
+                }
 
-            errorBox.classList.add("hidden");
-            currentTeacherMode = pendingMode;
-            document.getElementById("portalWingLabel").textContent = currentTeacherMode;
-            document.getElementById("roleGate").classList.add("hidden");
-            document.getElementById("teacherPortal").classList.remove("hidden");
-            renderSubjects();
-            await updateTeacherStudentList();
-            updateTeacherSubjectDropdown();
+                const { data: allowed, error: roleError } =
+                    await supabaseClient.rpc("is_nasra_staff");
+
+                if (roleError || allowed !== true) {
+                    errorBox.textContent =
+                        roleError?.message || "This account is not authorized as Nasra staff.";
+                    return;
+                }
+
+                errorBox.classList.add("hidden");
+                currentTeacherMode = pendingMode;
+
+                document.getElementById("portalWingLabel").textContent =
+                    currentTeacherMode;
+
+                document.getElementById("roleGate").classList.add("hidden");
+                document.getElementById("teacherPortal").classList.remove("hidden");
+
+                renderSubjects();
+                await updateTeacherStudentList();
+                updateTeacherSubjectDropdown();
+
+            } catch (error) {
+                errorBox.textContent = "Login error: " + error.message;
+            }
         });
 
         // TEACHER FUNCTIONS
