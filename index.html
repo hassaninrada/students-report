@@ -739,10 +739,32 @@
         };
 
         async function updateTeacherStudentList() {
-            // Sort by Class, then Section, then CID
-            const { data } = await supabaseClient.from('students').select('*').eq('wing', currentTeacherMode).order('cls', { ascending: true }).order('sec', { ascending: true }).order('cid', { ascending: true });
             const sel = document.getElementById("selectStudentTeacher");
-            sel.innerHTML = `<option value="">Select Student...</option>` + data.map(s => `<option value="${s.cid}">${s.cls}-${s.sec} | ${s.name} (ID: ${s.cid})</option>`).join('');
+            if (!sel) return;
+            sel.innerHTML = `<option value="">Loading students...</option>`;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('students')
+                    .select('*')
+                    .eq('wing', currentTeacherMode)
+                    .order('cls', { ascending: true })
+                    .order('sec', { ascending: true })
+                    .order('cid', { ascending: true });
+
+                if (error) throw error;
+                const students = Array.isArray(data) ? data : [];
+                sel.innerHTML = `<option value="">Select Student...</option>` +
+                    students.map(s => `<option value="${String(s.cid ?? '').replace(/&/g, '&amp;').replace(/\"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}">${String(s.cls ?? '')}-${String(s.sec ?? '')} | ${String(s.name ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')} (ID: ${String(s.cid ?? '')})</option>`).join('');
+
+                if (students.length === 0) {
+                    sel.innerHTML = `<option value="">No students found for ${currentTeacherMode} Wing</option>`;
+                }
+            } catch (error) {
+                console.error('Unable to load faculty student list:', error);
+                sel.innerHTML = `<option value="">Unable to load students</option>`;
+                alert(`Could not load ${currentTeacherMode} Wing students: ${error.message || 'Unknown database error'}`);
+            }
         }
 
         function updateTeacherSubjectDropdown() { document.getElementById("selectSubject").innerHTML = teacherSubjects.map(s => `<option>${s}</option>`).join(''); }
