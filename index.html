@@ -173,16 +173,12 @@
                 </div>
 
                 <div id="passArea" class="hidden animate-fade pt-4 border-t border-gray-100">
-                    <input type="email" id="teacherAuthEmail" placeholder="Registered Faculty Email"
-                        autocomplete="email"
-                        class="w-full bg-gray-100 border-none rounded-xl px-4 py-3 mb-3 focus:ring-2 focus:ring-blue-500 transition-all" />
                     <input type="password" id="teacherPassInput" placeholder="Enter Faculty Security PIN"
                         autocomplete="current-password"
                         class="w-full bg-gray-100 border-none rounded-xl px-4 py-4 mb-3 focus:ring-2 focus:ring-blue-500 transition-all font-mono" />
             
                     <button id="submitPass"
-                        class="w-full bg-gray-800 hover:bg-black text-white font-bold py-3 rounded-xl shadow-lg transition-all cursor-pointer touch-manipulation">Verify
-                        Credentials</button>
+                        class="w-full bg-gray-800 hover:bg-black text-white font-bold py-3 rounded-xl shadow-lg transition-all cursor-pointer touch-manipulation">Verify Faculty PIN</button>
                     <p id="passError" role="status" aria-live="polite" class="text-red-500 text-xs font-bold mt-2 hidden text-center italic">⚠️ Access
                         Denied: Incorrect Security Pin</p>
                 </div>
@@ -552,79 +548,25 @@
             const pinInput = document.getElementById("teacherPassInput");
             const errorBox = document.getElementById("passError");
             const pin = pinInput?.value || "";
-
             const pinValid =
                 (pendingMode === "Primary" && pin === teacherPrimaryPass) ||
                 (pendingMode === "Secondary" && pin === teacherSecondaryPass) ||
                 pin === teacherPassword;
-
-            errorBox.classList.remove("hidden");
-
+            errorBox.classList.remove("hidden", "text-green-600");
+            errorBox.classList.add("text-red-500");
             if (!pinValid) {
                 errorBox.textContent = "Access Denied: Incorrect Faculty Security PIN";
                 return;
             }
-
-            try {
-                const { data: { user }, error: authError } =
-                    await supabaseClient.auth.getUser();
-
-                if (authError) throw authError;
-
-                if (!user) {
-                    const email = document.getElementById("teacherAuthEmail")?.value?.trim();
-
-                    if (!email) {
-                        errorBox.textContent =
-                            "Enter your registered faculty email. We will send a secure sign-in link.";
-                        return;
-                    }
-
-                    const { error: linkError } = await supabaseClient.auth.signInWithOtp({
-                        email,
-                        options: {
-                            shouldCreateUser: false,
-                            emailRedirectTo: window.location.origin + window.location.pathname
-                        }
-                    });
-
-                    if (linkError) throw linkError;
-
-                    errorBox.classList.remove("text-red-500");
-                    errorBox.classList.add("text-green-600");
-                    errorBox.textContent =
-                        "Secure sign-in link sent. Open it from this email, return to this page, and press Verify Credentials again.";
-                    return;
-                }
-
-                const { data: allowed, error: roleError } =
-                    await supabaseClient.rpc("is_nasra_staff");
-
-                if (roleError || allowed !== true) {
-                    errorBox.textContent =
-                        roleError?.message || "This account is not authorized as Nasra staff.";
-                    return;
-                }
-
-                errorBox.classList.add("hidden");
-                currentTeacherMode = pendingMode;
-
-                document.getElementById("portalWingLabel").textContent =
-                    currentTeacherMode;
-
-                document.getElementById("roleGate").classList.add("hidden");
-                document.getElementById("teacherPortal").classList.remove("hidden");
-
-                renderSubjects();
-                await updateTeacherStudentList();
-                updateTeacherSubjectDropdown();
-
-            } catch (error) {
-                errorBox.textContent = "Login error: " + error.message;
-            }
+            currentTeacherMode = pendingMode;
+            document.getElementById("portalWingLabel").textContent = currentTeacherMode;
+            document.getElementById("roleGate").classList.add("hidden");
+            document.getElementById("teacherPortal").classList.remove("hidden");
+            errorBox.classList.add("hidden");
+            renderSubjects();
+            await updateTeacherStudentList();
+            updateTeacherSubjectDropdown();
         });
-
-        // TEACHER FUNCTIONS
         // TEACHER FUNCTIONS
         document.getElementById("processBulkBtn").addEventListener("click", async () => {
             const fileInput = document.getElementById('bulkFileInput');
